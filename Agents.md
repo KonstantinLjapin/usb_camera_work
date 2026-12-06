@@ -232,3 +232,8 @@ Verification:
 - Unit tests cover: lazy open, open failure, read failure/exception, timeout,
   delayed release after unblock, backoff, release semantics, device resolution
   (env / by-id / fallback), placeholder frame, recovery, non-blocking event loop.
+
+Additional verification: with `CAMERA_DEVICE=/dev/video99` (no camera) the app
+still starts, `/health` returns `{"status": "ok"}`, and `scripts/e2e_test.py`
+receives 10 placeholder frames (640x480) over WebRTC -> the stream does not hang.
+`scripts/e2e_test.py` now accepts `WS_URL` env var for custom ports.

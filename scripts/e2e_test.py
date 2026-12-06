@@ -1,11 +1,12 @@
 import asyncio
 import json
+import os
 
 import websockets
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.sdp import candidate_from_sdp
 
-WS_URL = "ws://127.0.0.1:8000/ws"
+WS_URL = os.environ.get("WS_URL", "ws://127.0.0.1:8000/ws")
 
 
 async def main() -> None:
