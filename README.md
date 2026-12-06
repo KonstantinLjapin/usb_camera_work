@@ -39,7 +39,7 @@ http://<IP-этой-машины>:8000
 ## Быстрый старт (Docker)
 
 ```bash
-sudo ./scripts/docker_up.sh up --build
+sudo ./docker_up.sh up --build
 ```
 
 Скрипт сам находит камеру по стабильному by-id пути и прокидывает её в
@@ -112,8 +112,8 @@ webrtc.py            WebRTC-трек и WebSocket-сигналинг (aiortc)
 main.py              FastAPI-приложение (страница, /health, /ws)
 static/index.html    браузерный клиент (WebRTC)
 scripts/e2e_test.py  end-to-end тест без браузера
-scripts/docker_up.sh запуск Docker с автоопределением камеры
 tests/               pytest-тесты (камера, WebRTC-трек)
+docker_up.sh         запуск Docker с автоопределением камеры
 pyproject.toml       зависимости проекта (uv)
 uv.lock              зафиксированные версии пакетов
 Agents.md            техническая спецификация для кодового агента
@@ -175,7 +175,7 @@ uv run pytest -q
   версии ломают DTLS-хендшейк aiortc.
 - **Docker: `error gathering device information ... /dev/video2: no such file or directory`** —
   узел камеры на хосте изменился после переподключения. Запускайте через
-  `sudo ./scripts/docker_up.sh up --build` — скрипт подставит актуальный узел.
+  `sudo ./docker_up.sh up --build` — скрипт подставит актуальный узел.
 - **Docker: permission denied** — добавьте пользователя в группу `docker`:
   `sudo usermod -aG docker $USER` (нужен повторный вход).
 

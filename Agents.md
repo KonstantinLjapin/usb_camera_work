@@ -249,7 +249,7 @@ Fix:
 - `docker-compose.yml`: host device is now
   `${CAMERA_HOST_DEVICE:-/dev/video2}`, always mapped to `/dev/video2` inside
   the container; `CAMERA_DEVICE=/dev/video2` stays fixed in the container env.
-- `scripts/docker_up.sh`: resolves the by-id symlink
+- `docker_up.sh`: resolves the by-id symlink
   (`...-video-index0`) to the current `/dev/videoN` and runs
   `docker compose "$@"`; exits with a hint if the node is missing.
 - Verified with `docker compose config` (source `/dev/video3` -> target

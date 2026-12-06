@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 
 BY_ID="/dev/v4l/by-id/usb-HD_USB_Camera_HD_USB_Camera-video-index0"
 HOST_DEVICE="${CAMERA_HOST_DEVICE:-}"
