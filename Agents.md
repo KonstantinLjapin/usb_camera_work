@@ -85,11 +85,21 @@ pci-0000:00:14.0-usb-0:8:1.0-video-index1
 - [x] Stage 3 — camera capture (OpenCV / VideoCapture on `/dev/video2`)
 - [x] Stage 4 — FastAPI server (`/health`, lifespan capture)
 - [x] Stage 5 — WebRTC signaling with aiortc (`/ws`, OpenCV video track)
-- [ ] Stage 6 — migrate project to uv (pyproject.toml, uv.lock, .venv, .gitignore)
-- [ ] Stage 7 — WebRTC ICE serialization + browser frontend + end-to-end test
-- [ ] Stage 8 — Docker packaging (Dockerfile, docker-compose.yml)
-- [ ] Stage 9 — README.md for the user (Russian): description, quick start
-- [ ] Stage 10 — final verification, commit and push
+- [x] Stage 6 — migrate project to uv (pyproject.toml, uv.lock, .venv, .gitignore)
+- [x] Stage 7 — WebRTC ICE serialization + browser frontend + end-to-end test
+- [x] Stage 8 — Docker packaging (Dockerfile, docker-compose.yml)
+- [x] Stage 9 — README.md for the user (Russian): description, quick start
+- [x] Stage 10 — final verification, commit and push
+
+## Final Verification (Stage 10)
+
+- `uv sync --frozen` — lock file consistent, environment up to date.
+- `GET /health` -> `{"status": "ok"}`.
+- `GET /` serves `static/index.html` (WebRTC browser client).
+- `scripts/e2e_test.py` via WebSocket signaling: 10 frames 640x480 yuv420p
+  received, result `E2E OK`.
+- Docker build/run not executed locally (docker socket permission); files follow
+  official uv image usage and are documented in README.md.
 
 ## Stage 1 — Device Detection and Identification (DONE)
 
