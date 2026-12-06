@@ -16,6 +16,17 @@ Target device (stage under development):
 - Subsystem: `usb`
 - Class: camera (UVC)
 
+## Environment & Tooling Decisions
+
+- Python: managed by `uv` (>= 0.7), virtual environment at `.venv/`.
+- Package and version control: `pyproject.toml` + committed `uv.lock`; no plain
+  `requirements.txt` as source of truth.
+- Run commands via `uv run ...` (auto-uses `.venv`).
+- Docker: optional reproducible alternative (`Dockerfile` + `docker-compose.yml`),
+  camera passed through with `--device /dev/video2`.
+- `README.md` is user-facing documentation (Russian); `Agents.md` is agent-facing
+  (English).
+
 ## Raw `v4l2-ctl --list-devices` Output
 
 Command: `v4l2-ctl --list-devices`
@@ -68,13 +79,17 @@ pci-0000:00:14.0-usb-0:8:1.0-video-index1
 
 ## Stage Plan
 
-- [x] Stage 0 — this spec (Agents.md, raw output, wiki notes) — DONE
-- [ ] Stage 1 — device detection and identification
-- [ ] Stage 2 — required libraries installation
-- [ ] Stage 3 — camera capture (OpenCV / VideoCapture on `/dev/video2`)
-- [ ] Stage 4 — FastAPI server
-- [ ] Stage 5 — WebRTC streaming with aiortc
-- [ ] Stage 6 — run and final verification
+- [x] Stage 0 — this spec (Agents.md, raw output, wiki notes)
+- [x] Stage 1 — device detection and identification
+- [x] Stage 2 — required libraries installation (initial pip pass)
+- [x] Stage 3 — camera capture (OpenCV / VideoCapture on `/dev/video2`)
+- [x] Stage 4 — FastAPI server (`/health`, lifespan capture)
+- [x] Stage 5 — WebRTC signaling with aiortc (`/ws`, OpenCV video track)
+- [ ] Stage 6 — migrate project to uv (pyproject.toml, uv.lock, .venv, .gitignore)
+- [ ] Stage 7 — WebRTC ICE serialization + browser frontend + end-to-end test
+- [ ] Stage 8 — Docker packaging (Dockerfile, docker-compose.yml)
+- [ ] Stage 9 — README.md for the user (Russian): description, quick start
+- [ ] Stage 10 — final verification, commit and push
 
 ## Stage 1 — Device Detection and Identification (DONE)
 
@@ -100,8 +115,21 @@ Findings:
 - User controls: brightness, contrast, saturation, hue, white_balance_*, gamma, gain, power_line_frequency, sharpness, backlight_compensation
 - Camera controls: auto_exposure, exposure_time_absolute, exposure_dynamic_framerate
 
+## Implementation Notes
+
+- `camera.py` — `CameraCapture` wrapper around `cv2.VideoCapture("/dev/video2")`.
+- `main.py` — FastAPI app, lifespan opens camera once, `/health`, `/ws`.
+- `webrtc.py` — `OpenCVVideoTrack` (BGR ndarray -> `av.VideoFrame` yuv420p) and
+  WebSocket signaling: server creates offer, client answers, ICE candidates are
+  exchanged.
+- aiortc helpers `aiortc.sdp.candidate_from_sdp` / `candidate_to_sdp` must be used
+  because `RTCIceCandidate` is not JSON-serializable as-is.
+- Server must emit ICE candidates to the browser and parse browser candidates.
+
 ## References
 
 - `v4l2-ctl --list-devices`
 - `v4l2-ctl --list-formats-ext -d /dev/video2`
 - `v4l2-ctl --all -d /dev/video2`
+- uv docs: https://docs.astral.sh/uv/
+- aiortc docs: https://aiortc.readthedocs.io/
