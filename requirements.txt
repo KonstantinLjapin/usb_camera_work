@@ -1,6 +1,0 @@
-opencv-python-headless
-numpy
-aiortc
-fastapi
-uvicorn
-python-multipart
