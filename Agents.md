@@ -169,3 +169,30 @@ Findings:
 - NOTE: local Docker build/run could not be verified in this environment
   (docker socket requires sudo password); configuration follows official uv image
   usage. User must be in the `docker` group or use `sudo docker`.
+
+## Stage 11 — USB Hot-Unplug Robustness (bugfix)
+
+Bug report: brief physical USB disconnect (including contact bounce) hangs the
+application: `cv2.VideoCapture.read()` can block for a long time or return
+`False`; the WebRTC sender then waits forever or its task dies, and the stream
+never recovers after the camera is plugged back in.
+
+Root causes:
+
+- No read timeout around `VideoCapture.read()`.
+- No automatic reopen of `/dev/video2` after a read failure.
+- `OpenCVVideoTrack.recv()` propagates `RuntimeError`, killing the aiortc RTP
+  sender loop permanently.
+
+Fix plan:
+
+- `camera.py`: lazy open, per-read timeout with a daemon worker thread, capture
+  invalidation + delayed release (reaper), reopen with backoff (`reopen_interval`),
+  custom exceptions `CameraNotAvailable` / `CameraTimeout` / `CameraReadError`.
+- `webrtc.py`: `OpenCVVideoTrack.recv()` catches `CameraError`, returns a
+  "CAMERA OFFLINE" placeholder frame (640x480) and keeps the RTP loop alive, so
+  the stream recovers automatically when the camera returns.
+- Logging throttled to avoid log spam during contact bounce.
+- Tests: `pytest` unit tests with a fake `VideoCapture` factory (no hardware):
+  open/read failures, timeouts, backoff, reopen, placeholder and recovery,
+  non-blocking event loop.
