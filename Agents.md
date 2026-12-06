@@ -43,6 +43,20 @@ ls -l /dev/v4l/by-id/
 ls -l /dev/v4l/by-path/
 ```
 
+```text
+/dev/v4l/by-id:
+usb-HD_USB_Camera_HD_USB_Camera-video-index0
+usb-HD_USB_Camera_HD_USB_Camera-video-index1
+usb-SunplusIT_Inc_Integrated_Camera-video-index0
+usb-SunplusIT_Inc_Integrated_Camera-video-index1
+
+/dev/v4l/by-path:
+pci-0000:00:14.0-usb-0:2:1.0-video-index0
+pci-0000:00:14.0-usb-0:2:1.0-video-index1
+pci-0000:00:14.0-usb-0:8:1.0-video-index0
+pci-0000:00:14.0-usb-0:8:1.0-video-index1
+```
+
 ## Wiki Notes
 
 - `v4l2-ctl --list-devices` prints human-readable device names grouped by card.
@@ -54,10 +68,40 @@ ls -l /dev/v4l/by-path/
 
 ## Stage Plan
 
-- [ ] Stage 0 — this spec (Agents.md, raw output, wiki notes) — DONE
+- [x] Stage 0 — this spec (Agents.md, raw output, wiki notes) — DONE
 - [ ] Stage 1 — device detection and identification
 - [ ] Stage 2 — required libraries installation
 - [ ] Stage 3 — camera capture (OpenCV / VideoCapture on `/dev/video2`)
 - [ ] Stage 4 — FastAPI server
 - [ ] Stage 5 — WebRTC streaming with aiortc
 - [ ] Stage 6 — run and final verification
+
+## Stage 1 — Device Detection and Identification (DONE)
+
+Target device: `HD USB Camera: HD USB Camera` — bus `usb-0000:00:14.0-2`.
+
+Commands executed:
+
+```bash
+v4l2-ctl -d /dev/video2 -D        # driver info (uvcvideo)
+v4l2-ctl -d /dev/video2 --all    # full device info (driver/media/interface/caps)
+v4l2-ctl -d /dev/video2 -l       # user controls list
+```
+
+Findings:
+
+- Driver: `uvcvideo`
+- Card type / model / entity name: `HD USB Camera: HD USB Camera`
+- Bus info: `usb-0000:00:14.0-2`
+- Interface: V4L Video (UVC), interface id `0x03000002`
+- Video input: Camera 1: ok
+- Default format: MJPG, 640x480, Full range, sRGB, Rec. 709
+- Crop default: 640x480
+- User controls: brightness, contrast, saturation, hue, white_balance_*, gamma, gain, power_line_frequency, sharpness, backlight_compensation
+- Camera controls: auto_exposure, exposure_time_absolute, exposure_dynamic_framerate
+
+## References
+
+- `v4l2-ctl --list-devices`
+- `v4l2-ctl --list-formats-ext -d /dev/video2`
+- `v4l2-ctl --all -d /dev/video2`
