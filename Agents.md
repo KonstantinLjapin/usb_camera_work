@@ -90,6 +90,12 @@ pci-0000:00:14.0-usb-0:8:1.0-video-index1
 - [x] Stage 8 — Docker packaging (Dockerfile, docker-compose.yml)
 - [x] Stage 9 — README.md for the user (Russian): description, quick start
 - [x] Stage 10 — final verification, commit and push
+- [x] Stage 11 — USB hot-unplug robustness (read timeout, auto-reconnect, by-id)
+- [x] Stage 12 — pytest tests (fake VideoCapture, no hardware required)
+- [x] Stage 13 — Docker device mapping fix (`CAMERA_HOST_DEVICE`, `docker_up.sh` in root)
+
+All planned stages are complete. Only external verification remains: running the
+Docker container with the physical camera (requires sudo on the host).
 
 ## Final Verification (Stage 10)
 
