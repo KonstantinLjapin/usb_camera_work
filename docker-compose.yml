@@ -5,7 +5,7 @@ services:
     ports:
       - "8000:8000"
     devices:
-      - "/dev/video2:/dev/video2"
+      - "${CAMERA_HOST_DEVICE:-/dev/video2}:/dev/video2"
     environment:
       CAMERA_DEVICE: /dev/video2
     restart: unless-stopped

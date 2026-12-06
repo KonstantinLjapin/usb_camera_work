@@ -5,7 +5,7 @@
 
 ## Возможности
 
-- Захват видео с `/dev/video2` (HD USB Camera) через OpenCV.
+- Захват видео с HD USB Camera (стабильный by-id путь) через OpenCV.
 - Передача видео в браузер по WebRTC (aiortc, кодек VP8).
 - Сигналинг через WebSocket (`/ws`).
 - Простая веб-страница со стримом (`/`).
@@ -39,18 +39,32 @@ http://<IP-этой-машины>:8000
 ## Быстрый старт (Docker)
 
 ```bash
-docker compose up --build
+sudo ./scripts/docker_up.sh up --build
 ```
+
+Скрипт сам находит камеру по стабильному by-id пути и прокидывает её в
+контейнер как `/dev/video2` (внутри контейнера путь всегда одинаковый). Если
+камера перечислена под другим номером (`/dev/video3` и т.п.), это не важно.
 
 Или вручную:
 
 ```bash
+CAMERA_HOST_DEVICE="$(readlink -f /dev/v4l/by-id/usb-HD_USB_Camera_HD_USB_Camera-video-index0)" \
+  docker compose up --build
+```
+
+```bash
 docker build -t usb-camera-work .
-docker run --rm -p 8000:8000 --device /dev/video2:/dev/video2 usb-camera-work
+docker run --rm -p 8000:8000 \
+  --device "$(readlink -f /dev/v4l/by-id/usb-HD_USB_Camera_HD_USB_Camera-video-index0)":/dev/video2 \
+  usb-camera-work
 ```
 
 > Для доступа к Docker пользователь должен быть в группе `docker`
-> (или используйте `sudo docker`). Камера прокидывается через `--device`.
+> (или используйте `sudo`). Камера прокидывается через `--device`.
+> Номер узла на хосте может меняться после переподключения камеры — контейнер
+> получает актуальный узел при старте, поэтому после переподключения
+> перезапустите compose.
 
 ## Определение камеры
 
@@ -85,9 +99,10 @@ CAMERA_DEVICE=/dev/video0 uv run uvicorn main:app --host 0.0.0.0 --port 8000
 
 ## Переменные окружения
 
-| Переменная      | По умолчанию  | Назначение                        |
-| --------------- | ------------- | --------------------------------- |
-| `CAMERA_DEVICE` | by-id HD USB Camera, иначе `/dev/video2` | Путь к устройству захвата V4L2 |
+| Переменная           | По умолчанию                             | Назначение                                                        |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| `CAMERA_DEVICE`      | by-id HD USB Camera, иначе `/dev/video2` | Путь к устройству захвата V4L2 (внутри контейнера — `/dev/video2`) |
+| `CAMERA_HOST_DEVICE` | by-id HD USB Camera, иначе `/dev/video2` | Docker: путь к камере на хосте (прокидывается как `/dev/video2`)  |
 
 ## Структура проекта
 
@@ -97,6 +112,7 @@ webrtc.py            WebRTC-трек и WebSocket-сигналинг (aiortc)
 main.py              FastAPI-приложение (страница, /health, /ws)
 static/index.html    браузерный клиент (WebRTC)
 scripts/e2e_test.py  end-to-end тест без браузера
+scripts/docker_up.sh запуск Docker с автоопределением камеры
 tests/               pytest-тесты (камера, WebRTC-трек)
 pyproject.toml       зависимости проекта (uv)
 uv.lock              зафиксированные версии пакетов
@@ -157,6 +173,9 @@ uv run pytest -q
   устройства.
 - **DTLS-ошибки в логах** — в проекте зафиксирован `pyopenssl<26`; более новые
   версии ломают DTLS-хендшейк aiortc.
+- **Docker: `error gathering device information ... /dev/video2: no such file or directory`** —
+  узел камеры на хосте изменился после переподключения. Запускайте через
+  `sudo ./scripts/docker_up.sh up --build` — скрипт подставит актуальный узел.
 - **Docker: permission denied** — добавьте пользователя в группу `docker`:
   `sudo usermod -aG docker $USER` (нужен повторный вход).
 

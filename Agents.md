@@ -237,3 +237,24 @@ Additional verification: with `CAMERA_DEVICE=/dev/video99` (no camera) the app
 still starts, `/health` returns `{"status": "ok"}`, and `scripts/e2e_test.py`
 receives 10 placeholder frames (640x480) over WebRTC -> the stream does not hang.
 `scripts/e2e_test.py` now accepts `WS_URL` env var for custom ports.
+
+## Docker Device Mapping Fix (DONE)
+
+Symptom: `sudo docker compose up --build` failed with
+`error gathering device information while adding custom device "/dev/video2":
+no such file or directory` after the camera re-enumerated to another node.
+
+Fix:
+
+- `docker-compose.yml`: host device is now
+  `${CAMERA_HOST_DEVICE:-/dev/video2}`, always mapped to `/dev/video2` inside
+  the container; `CAMERA_DEVICE=/dev/video2` stays fixed in the container env.
+- `scripts/docker_up.sh`: resolves the by-id symlink
+  (`...-video-index0`) to the current `/dev/videoN` and runs
+  `docker compose "$@"`; exits with a hint if the node is missing.
+- Verified with `docker compose config` (source `/dev/video3` -> target
+  `/dev/video2`) and a fake `docker` binary. Actual container run requires sudo,
+  which is not available non-interactively in this session.
+- Note: the container device mapping is fixed at start; after camera
+  re-enumeration restart the container
+  (`sudo ./scripts/docker_up.sh up -d --build`).
