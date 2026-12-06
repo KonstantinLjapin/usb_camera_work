@@ -196,3 +196,39 @@ Fix plan:
 - Tests: `pytest` unit tests with a fake `VideoCapture` factory (no hardware):
   open/read failures, timeouts, backoff, reopen, placeholder and recovery,
   non-blocking event loop.
+
+## Stage 11/12 — Hot-Unplug Fix and Tests (DONE)
+
+Observed during the fix: after a physical replug the camera node changed
+`/dev/video2` -> `/dev/video3` (by-id symlink updated automatically). Hardcoded
+`/dev/video2` therefore cannot survive re-enumeration; the default is now the
+by-id path, re-resolved on every open attempt:
+
+```text
+/dev/v4l/by-id/usb-HD_USB_Camera_HD_USB_Camera-video-index0
+```
+
+Implementation:
+
+- `camera.py`:
+  - lazy open (application starts without a camera);
+  - `grab()` runs `cap.read()` in a daemon worker thread and waits at most
+    `read_timeout` (default 2 s);
+  - on timeout/failure the capture is invalidated; a reaper thread releases the
+    capture once a blocked read returns;
+  - reopen attempts are throttled by `reopen_interval` (default 1 s);
+  - exceptions: `CameraNotAvailable`, `CameraTimeout`, `CameraReadError`;
+  - `available` property.
+- `webrtc.py`:
+  - `OpenCVVideoTrack.recv()` catches `CameraError`, returns a 640x480
+    "CAMERA OFFLINE" placeholder and keeps the aiortc RTP loop alive;
+  - warnings are throttled (5 s) to avoid log spam during contact bounce.
+- Tests: `uv run pytest -q` -> 14 passed, no hardware required.
+
+Verification:
+
+- Live camera now at `/dev/video3`; by-id resolution works, `scripts/e2e_test.py`
+  receives 10 frames 640x480, `E2E OK`.
+- Unit tests cover: lazy open, open failure, read failure/exception, timeout,
+  delayed release after unblock, backoff, release semantics, device resolution
+  (env / by-id / fallback), placeholder frame, recovery, non-blocking event loop.
