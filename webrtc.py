@@ -1,12 +1,39 @@
 import asyncio
+import logging
+import time
 
+import cv2
+import numpy as np
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import VideoStreamTrack
 from aiortc.sdp import candidate_from_sdp
 from av import VideoFrame
 from fastapi import WebSocket
 
-from camera import CameraCapture
+from camera import CameraCapture, CameraError
+
+logger = logging.getLogger(__name__)
+
+PLACEHOLDER_WIDTH = 640
+PLACEHOLDER_HEIGHT = 480
+ERROR_LOG_INTERVAL = 5.0
+
+
+def make_placeholder() -> np.ndarray:
+    frame = np.full(
+        (PLACEHOLDER_HEIGHT, PLACEHOLDER_WIDTH, 3), 32, dtype=np.uint8
+    )
+    cv2.putText(
+        frame,
+        "CAMERA OFFLINE",
+        (PLACEHOLDER_WIDTH // 2 - 170, PLACEHOLDER_HEIGHT // 2),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1.2,
+        (200, 200, 200),
+        2,
+        cv2.LINE_AA,
+    )
+    return frame
 
 
 class OpenCVVideoTrack(VideoStreamTrack):
@@ -15,10 +42,22 @@ class OpenCVVideoTrack(VideoStreamTrack):
     def __init__(self, capture: CameraCapture) -> None:
         super().__init__()
         self.capture = capture
+        self._placeholder = make_placeholder()
+        self._last_error_log = 0.0
 
     async def recv(self) -> VideoFrame:
         loop = asyncio.get_event_loop()
-        frame = await loop.run_in_executor(None, self.capture.grab)
+        try:
+            frame = await loop.run_in_executor(None, self.capture.grab)
+        except CameraError as exc:
+            now = time.monotonic()
+            if now - self._last_error_log >= ERROR_LOG_INTERVAL:
+                logger.warning(
+                    "Camera unavailable, streaming placeholder: %s", exc
+                )
+                self._last_error_log = now
+            frame = self._placeholder
+
         av_frame = VideoFrame.from_ndarray(frame, format="bgr24")
         av_frame = av_frame.reformat(format="yuv420p")
         pts, time_base = await self.next_timestamp()
