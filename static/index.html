@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>USB Camera — WebRTC трансляция</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #101418;
+      color: #e6edf3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    header { padding: 16px; text-align: center; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    #status { font-size: 0.9rem; color: #9aa4af; }
+    video {
+      width: min(96vw, 960px);
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>USB Camera — WebRTC трансляция</h1>
+    <div id="status">Подключение…</div>
+  </header>
+  <video id="video" autoplay playsinline muted></video>
+  <script>
+    const statusEl = document.getElementById("status");
+    const video = document.getElementById("video");
+
+    const pc = new RTCPeerConnection();
+
+    pc.ontrack = (event) => {
+      video.srcObject = event.streams[0];
+      statusEl.textContent = "Трансляция идёт";
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      statusEl.textContent = "ICE: " + pc.iceConnectionState;
+    };
+
+    const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${wsProtocol}://${location.host}/ws`);
+
+    ws.onopen = () => {
+      statusEl.textContent = "Ожидание offer от сервера…";
+    };
+
+    ws.onclose = () => {
+      statusEl.textContent = "WebSocket закрыт";
+    };
+
+    ws.onerror = () => {
+      statusEl.textContent = "Ошибка WebSocket";
+    };
+
+    ws.onmessage = async (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === "offer") {
+        await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        ws.send(JSON.stringify({ type: "answer", sdp: answer.sdp }));
+      } else if (data.type === "candidate" && data.candidate) {
+        try {
+          await pc.addIceCandidate(data.candidate);
+        } catch (error) {
+          console.warn("ICE candidate error", error);
+        }
+      }
+    };
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "candidate",
+          candidate: {
+            candidate: event.candidate.candidate,
+            sdpMid: event.candidate.sdpMid,
+            sdpMLineIndex: event.candidate.sdpMLineIndex,
+          },
+        }));
+      }
+    };
+  </script>
+</body>
+</html>

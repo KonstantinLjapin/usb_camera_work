@@ -133,3 +133,17 @@ Findings:
 - `v4l2-ctl --all -d /dev/video2`
 - uv docs: https://docs.astral.sh/uv/
 - aiortc docs: https://aiortc.readthedocs.io/
+
+## Troubleshooting (learned during Stage 7)
+
+- aiortc does **not** emit an `icecandidate` event; it embeds gathered ICE
+  candidates into the SDP inside `setLocalDescription()`. Always send
+  `pc.localDescription.sdp` (after `setLocalDescription`) to the peer, not the
+  SDP returned by `createOffer()` / `createAnswer()` (pre-gather, no candidates).
+- Browsers use trickle ICE: they send candidates over the WebSocket, so the server
+  must keep parsing `{"type": "candidate", "candidate": {...}}` messages.
+- pyOpenSSL >= 26 breaks the aiortc DTLS handshake (tested with 26.5.1:
+  `DTLS handling timeout`, ICE completes but connection stays `connecting`).
+  Fix: pin `pyopenssl<26` (25.3.0 works) in `pyproject.toml`.
+- E2E verification without a browser: `scripts/e2e_test.py` emulates the browser
+  with a second aiortc peer (receives 640x480 yuv420p frames over WebRTC).

@@ -2,12 +2,11 @@ import asyncio
 
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import VideoStreamTrack
+from aiortc.sdp import candidate_from_sdp
 from av import VideoFrame
 from fastapi import WebSocket
 
 from camera import CameraCapture
-
-DEVICE = "/dev/video2"
 
 
 class OpenCVVideoTrack(VideoStreamTrack):
@@ -28,32 +27,31 @@ class OpenCVVideoTrack(VideoStreamTrack):
         return av_frame
 
 
+def candidate_from_json(data: dict):
+    candidate = candidate_from_sdp(data["candidate"].split(":", 1)[1])
+    candidate.sdpMid = data.get("sdpMid")
+    candidate.sdpMLineIndex = data.get("sdpMLineIndex")
+    return candidate
+
+
 async def run_signaling(
     websocket: WebSocket, pc: RTCPeerConnection, capture: CameraCapture
 ) -> None:
-    sender = pc.addTrack(OpenCVVideoTrack(capture))
-
-    @pc.on("icecandidate")
-    def on_icecandidate(candidate) -> None:
-        if candidate is None:
-            return
-        asyncio.ensure_future(websocket.send_json({"candidate": candidate}))
+    pc.addTrack(OpenCVVideoTrack(capture))
 
     offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
-    await websocket.send_json({"type": offer.type, "sdp": offer.sdp})
+    local = pc.localDescription
+    await websocket.send_json({"type": local.type, "sdp": local.sdp})
 
     async for message in websocket.iter_json():
-        data = message
-        if data.get("type") == "answer":
+        message_type = message.get("type")
+        if message_type == "answer":
             await pc.setRemoteDescription(
-                RTCSessionDescription(sdp=data["sdp"], type=data["type"])
+                RTCSessionDescription(sdp=message["sdp"], type="answer")
             )
-        elif data.get("type") == "candidate":
-            candidate = data.get("candidate")
-            if candidate is None:
-                continue
-            await pc.addIceCandidate(candidate)
+        elif message_type == "candidate" and message.get("candidate"):
+            await pc.addIceCandidate(candidate_from_json(message["candidate"]))
 
 
 async def handle_websocket(websocket: WebSocket, capture: CameraCapture) -> None:

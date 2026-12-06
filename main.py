@@ -1,11 +1,15 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from camera import CameraCapture
 from webrtc import handle_websocket
 
-app = FastAPI(title="USB Camera Acquisition")
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
 
 
 @asynccontextmanager
@@ -15,7 +19,14 @@ async def lifespan(app: FastAPI):
     app.state.capture.release()
 
 
-app.router.lifespan_context = lifespan
+app = FastAPI(title="USB Camera Acquisition", lifespan=lifespan)
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health")
