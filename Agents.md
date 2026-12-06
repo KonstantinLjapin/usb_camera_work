@@ -147,3 +147,15 @@ Findings:
   Fix: pin `pyopenssl<26` (25.3.0 works) in `pyproject.toml`.
 - E2E verification without a browser: `scripts/e2e_test.py` emulates the browser
   with a second aiortc peer (receives 640x480 yuv420p frames over WebRTC).
+
+## Stage 8 — Docker Packaging (DONE)
+
+- `Dockerfile`: based on `ghcr.io/astral-sh/uv:python3.10-bookworm-slim`,
+  `uv sync --frozen --no-dev`, runs uvicorn on `0.0.0.0:8000`.
+- `docker-compose.yml`: maps port 8000, passes `/dev/video2` into the container,
+  sets `CAMERA_DEVICE=/dev/video2`.
+- `camera.py` reads `CAMERA_DEVICE` env var (default `/dev/video2`).
+- `.dockerignore` excludes `.venv`, caches, git and scripts.
+- NOTE: local Docker build/run could not be verified in this environment
+  (docker socket requires sudo password); configuration follows official uv image
+  usage. User must be in the `docker` group or use `sudo docker`.

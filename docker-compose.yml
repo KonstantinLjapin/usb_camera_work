@@ -1,0 +1,11 @@
+services:
+  camera-stream:
+    build: .
+    container_name: usb-camera-stream
+    ports:
+      - "8000:8000"
+    devices:
+      - "/dev/video2:/dev/video2"
+    environment:
+      CAMERA_DEVICE: /dev/video2
+    restart: unless-stopped

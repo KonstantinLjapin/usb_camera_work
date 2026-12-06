@@ -1,9 +1,13 @@
+import os
+
 import cv2
 import numpy as np
 
+DEFAULT_DEVICE = os.environ.get("CAMERA_DEVICE", "/dev/video2")
+
 
 class CameraCapture:
-    def __init__(self, device: str = "/dev/video2"):
+    def __init__(self, device: str = DEFAULT_DEVICE):
         self.device = device
         self.cap = cv2.VideoCapture(device)
         if not self.cap.isOpened():
